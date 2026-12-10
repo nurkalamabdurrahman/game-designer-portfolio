@@ -174,6 +174,118 @@
       display: none;
     }
 
+    /* ========================================================= */
+    /* SITE OPENING PRELOADER & SPLIT CURTAIN TRANSITION         */
+    /* ========================================================= */
+    #site-preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    .preloader-curtain {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 50%;
+      background-color: #05070c;
+      will-change: transform;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
+    }
+
+    .preloader-curtain-top {
+      top: 0;
+      border-bottom: 1px solid rgba(232, 197, 137, 0.18);
+    }
+
+    .preloader-curtain-bottom {
+      bottom: 0;
+      border-top: 1px solid rgba(232, 197, 137, 0.18);
+    }
+
+    .preloader-glow {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(232, 197, 137, 0.08) 0%, rgba(5, 7, 12, 0) 58%);
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+    }
+
+    .preloader-center {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 1.75rem 2.25rem;
+      transition:
+        opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .loading-char {
+      display: inline-block;
+      animation: loadingFloat 1.35s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+      animation-delay: calc(var(--char-idx, 0) * 0.09s);
+      will-change: transform, opacity, text-shadow;
+    }
+
+    @keyframes loadingFloat {
+      0%, 100% {
+        transform: translate3d(0, 0, 0);
+        opacity: 0.55;
+        text-shadow: 0 0 0 rgba(232, 197, 137, 0);
+      }
+      45% {
+        transform: translate3d(0, -7px, 0);
+        opacity: 1;
+        text-shadow: 0 0 14px rgba(232, 197, 137, 0.45);
+      }
+    }
+
+    .preloader-bar-track {
+      position: relative;
+      width: 11rem;
+      height: 3px;
+      background: rgba(243, 239, 230, 0.1);
+      overflow: hidden;
+    }
+
+    .preloader-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(232, 197, 137, 0.5), #e8c589);
+      box-shadow: 0 0 10px rgba(232, 197, 137, 0.6);
+      transition: width 0.12s linear;
+    }
+
+    #site-preloader.is-loaded {
+      pointer-events: none;
+    }
+
+    #site-preloader.is-loaded .preloader-center {
+      opacity: 0;
+      transform: translate3d(0, -14px, 0) scale(0.95);
+    }
+
+    #site-preloader.is-loaded .preloader-glow {
+      opacity: 0;
+    }
+
+    #site-preloader.is-loaded .preloader-curtain-top {
+      transform: translate3d(0, -100%, 0);
+    }
+
+    #site-preloader.is-loaded .preloader-curtain-bottom {
+      transform: translate3d(0, 100%, 0);
+    }
+
     @media (prefers-reduced-motion: reduce) {
 
       html,
@@ -200,7 +312,8 @@
         opacity: 1 !important;
       }
 
-      #indicator-bar {
+      #indicator-bar,
+      #site-preloader {
         display: none !important;
       }
     }
@@ -208,6 +321,39 @@
 </head>
 
 <body class="bg-void text-ivory antialiased selection:bg-amber/25 selection:text-ivory">
+
+  <!-- ========================================================= -->
+  <!-- OPENING TRANSITION & CENTERED MOVING LOADING TEXT         -->
+  <!-- ========================================================= -->
+  <div id="site-preloader" role="status" aria-live="polite" aria-label="Memuat portofolio">
+    <div class="preloader-curtain preloader-curtain-top pixel-texture-overlay" aria-hidden="true"></div>
+    <div class="preloader-curtain preloader-curtain-bottom pixel-texture-overlay" aria-hidden="true"></div>
+    <div class="preloader-glow" aria-hidden="true"></div>
+
+    <div class="preloader-center pixel-frame">
+      <span class="font-mono text-[10px] uppercase tracking-[0.32em] text-ash mb-3">
+        [ NZ // STAGE INIT ]
+      </span>
+
+      <div class="font-pixel text-2xl sm:text-3xl tracking-[0.26em] text-amber flex items-center justify-center mb-4" aria-hidden="true">
+        <span class="loading-char" style="--char-idx:0">L</span>
+        <span class="loading-char" style="--char-idx:1">O</span>
+        <span class="loading-char" style="--char-idx:2">A</span>
+        <span class="loading-char" style="--char-idx:3">D</span>
+        <span class="loading-char" style="--char-idx:4">I</span>
+        <span class="loading-char" style="--char-idx:5">N</span>
+        <span class="loading-char" style="--char-idx:6">G</span>
+      </div>
+
+      <div class="preloader-bar-track mb-2.5" aria-hidden="true">
+        <div id="preloader-bar-fill" class="preloader-bar-fill"></div>
+      </div>
+
+      <span id="preloader-percent" class="font-mono text-[11px] tracking-[0.22em] text-mist">
+        00%
+      </span>
+    </div>
+  </div>
 
   <!-- ========================================================= -->
   <!-- FLOATING PILL NAVBAR (Mobile-First)                       -->

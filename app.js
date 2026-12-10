@@ -95,9 +95,72 @@
   }
 
   // =========================================================
+  // 1B. OPENING TRANSITION & LOADING PROGRESS
+  // =========================================================
+  const preloader = document.getElementById('site-preloader');
+  const preloaderBarFill = document.getElementById('preloader-bar-fill');
+  const preloaderPercent = document.getElementById('preloader-percent');
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let isPreloaderActive = Boolean(preloader && !prefersReducedMotion.matches);
+
+  if (preloader) {
+    if (prefersReducedMotion.matches) {
+      preloader.remove();
+      isPreloaderActive = false;
+    } else {
+      const startTime = performance.now();
+      const MIN_DISPLAY_MS = 1050;
+      const MAX_WAIT_MS = 2800;
+      let pageLoaded = document.readyState === 'complete';
+      let hasFinished = false;
+
+      if (!pageLoaded) {
+        window.addEventListener('load', () => {
+          pageLoaded = true;
+        }, { once: true });
+      }
+
+      const finishPreloader = () => {
+        if (hasFinished) return;
+        hasFinished = true;
+        if (preloaderBarFill) preloaderBarFill.style.width = '100%';
+        if (preloaderPercent) preloaderPercent.textContent = '100%';
+
+        requestAnimationFrame(() => {
+          preloader.classList.add('is-loaded');
+          isPreloaderActive = false;
+          setTimeout(() => {
+            preloader.remove();
+          }, 1150);
+        });
+      };
+
+      const tickPreloader = (now) => {
+        if (hasFinished) return;
+        const elapsed = now - startTime;
+        const minProgress = Math.min(elapsed / MIN_DISPLAY_MS, 1);
+
+        // Sebelum halaman selesai dimuat, progress berhenti halus di ~92%
+        const targetRatio = pageLoaded ? minProgress : Math.min(minProgress * 0.92, 0.92);
+        const pct = Math.round(targetRatio * 100);
+
+        if (preloaderBarFill) preloaderBarFill.style.width = `${pct}%`;
+        if (preloaderPercent) preloaderPercent.textContent = `${String(pct).padStart(2, '0')}%`;
+
+        if ((pageLoaded && elapsed >= MIN_DISPLAY_MS) || elapsed >= MAX_WAIT_MS) {
+          finishPreloader();
+          return;
+        }
+        requestAnimationFrame(tickPreloader);
+      };
+
+      requestAnimationFrame(tickPreloader);
+    }
+  }
+
+  // =========================================================
   // 2. DECK STEPPER & PARALLAX ENGINE
   // =========================================================
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (prefersReducedMotion.matches) return;
 
   const screens = Array.from(document.querySelectorAll('.screen-layer'));
@@ -243,7 +306,7 @@
   });
 
   const goToStep = (targetStep, isScrollGesture = false) => {
-    if (isMobileMenuOpen) return;
+    if (isPreloaderActive || isMobileMenuOpen) return;
     const clamped = Math.min(Math.max(targetStep, 0), screens.length - 1);
     if (clamped === currentStep || isTransitioning) return;
 
