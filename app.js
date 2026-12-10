@@ -11,13 +11,24 @@
   const bgmAudio = new Audio('./assets/audio/ambient-calm.wav');
   bgmAudio.loop = true;
   bgmAudio.volume = 0.25;
+  bgmAudio.preload = 'auto';
 
   const slashBase = new Audio('./assets/audio/scroll-slash.wav');
   slashBase.volume = 0.38;
+  slashBase.preload = 'auto';
 
   // Aktif dari awal sesuai konfigurasi UI
   let isMusicPlaying = true;
   let hasStartedOnGesture = false;
+  let isUnlockingAudio = false;
+
+  const unlockEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+
+  const removeUnlockListeners = () => {
+    unlockEvents.forEach((evt) => {
+      window.removeEventListener(evt, unlockAudioOnFirstGesture);
+    });
+  };
 
   const playSlashSFX = () => {
     const sfx = slashBase.cloneNode();
@@ -46,31 +57,39 @@
     if (play) {
       bgmAudio.play().then(() => {
         hasStartedOnGesture = true;
+        removeUnlockListeners();
       }).catch(() => {});
     } else {
       bgmAudio.pause();
     }
   };
 
+  function unlockAudioOnFirstGesture(e) {
+    if (hasStartedOnGesture || !isMusicPlaying || isUnlockingAudio) return;
+    if (musicToggle && e && e.target instanceof Node && musicToggle.contains(e.target)) return;
+
+    isUnlockingAudio = true;
+    bgmAudio.play().then(() => {
+      hasStartedOnGesture = true;
+      removeUnlockListeners();
+    }).catch(() => {}).finally(() => {
+      isUnlockingAudio = false;
+    });
+  }
+
+  unlockEvents.forEach((evt) => {
+    window.addEventListener(evt, unlockAudioOnFirstGesture, { passive: true });
+  });
+
   // Coba putar langsung saat halaman dimuat; jika diblokir kebijakan autoplay browser,
   // musik otomatis mulai pada interaksi pertama pengguna.
   setMusicState(true);
-
-  const unlockAudioOnFirstGesture = () => {
-    if (hasStartedOnGesture || !isMusicPlaying) return;
-    bgmAudio.play().then(() => {
-      hasStartedOnGesture = true;
-    }).catch(() => {});
-  };
-
-  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((evt) => {
-    window.addEventListener(evt, unlockAudioOnFirstGesture, { passive: true, once: true });
-  });
 
   if (musicToggle) {
     musicToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       hasStartedOnGesture = true;
+      removeUnlockListeners();
       setMusicState(!isMusicPlaying);
     });
   }
