@@ -48,6 +48,7 @@
       margin: 0;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
     }
 
     .stage-viewport {
@@ -56,6 +57,7 @@
       height: 100vh;
       height: 100svh;
       overflow: hidden;
+      touch-action: none;
     }
 
     .screen-layer {
@@ -292,11 +294,13 @@
       body {
         overflow-y: auto;
         height: auto;
+        overscroll-behavior: auto;
       }
 
       .stage-viewport {
         height: auto;
         overflow: visible;
+        touch-action: auto;
       }
 
       .screen-layer {
@@ -598,7 +602,7 @@
             <span class="font-mono text-[10px] uppercase tracking-widest text-ash">Scroll</span>
           </div>
 
-          <div id="skill-mobile-card" class="border-t border-amber/60 pt-4 transition-all duration-300">
+          <div id="skill-mobile-card" class="border-t border-amber/60 pt-4 transition-all duration-200">
             <span id="skill-mobile-num" class="font-mono text-xs text-amber block mb-1.5">01 // UI/UX</span>
             <h3 id="skill-mobile-title" class="font-pixel text-2xl text-ivory mb-2">Figma UI/UX Design</h3>
             <p id="skill-mobile-desc" class="text-mist/85 text-sm leading-relaxed">

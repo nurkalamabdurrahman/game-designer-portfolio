@@ -176,6 +176,7 @@
 
   let currentStep = 0;
   let isTransitioning = false;
+  let transitionTimer = null;
   const LOCK_DURATION = 850;
 
   const updateScreenState = (screen, idx) => {
@@ -293,13 +294,17 @@
   };
 
   if (mobileMenuToggle) {
-    mobileMenuToggle.addEventListener('click', () => setMobileMenu(!isMobileMenuOpen));
+    mobileMenuToggle.addEventListener('click', () => {
+      if (isPreloaderActive) return;
+      setMobileMenu(!isMobileMenuOpen);
+    });
   }
 
   document.querySelectorAll('[data-mobile-step]').forEach((el) => {
     el.addEventListener('click', () => {
       const target = parseInt(el.dataset.mobileStep || '0', 10);
       setMobileMenu(false);
+      clearTimeout(transitionTimer);
       isTransitioning = false;
       goToStep(target);
     });
@@ -316,16 +321,18 @@
     if (isScrollGesture && currentStep === 2 && window.innerWidth < 768) {
       if (direction === 1 && activeSkillIdx < mobileSkills.length - 1) {
         isTransitioning = true;
-        setActiveSkill(activeSkillIdx + 1);
+        setActiveSkill(activeSkillIdx + 1, true);
         playSlashSFX();
-        setTimeout(() => { isTransitioning = false; }, 500);
+        clearTimeout(transitionTimer);
+        transitionTimer = setTimeout(() => { isTransitioning = false; }, 500);
         return;
       }
       if (direction === -1 && activeSkillIdx > 0) {
         isTransitioning = true;
-        setActiveSkill(activeSkillIdx - 1);
+        setActiveSkill(activeSkillIdx - 1, true);
         playSlashSFX();
-        setTimeout(() => { isTransitioning = false; }, 500);
+        clearTimeout(transitionTimer);
+        transitionTimer = setTimeout(() => { isTransitioning = false; }, 500);
         return;
       }
     }
@@ -334,15 +341,16 @@
     isTransitioning = true;
     currentStep = clamped;
 
-    // Set posisi awal skill mobile saat masuk ke Screen 2
+    // Set posisi awal skill mobile saat masuk ke Screen 2 tanpa flicker
     if (currentStep === 2) {
-      setActiveSkill(prevStep > 2 ? mobileSkills.length - 1 : 0);
+      setActiveSkill(prevStep > 2 ? mobileSkills.length - 1 : 0, false);
     }
 
     renderScreens();
     playSlashSFX();
 
-    setTimeout(() => {
+    clearTimeout(transitionTimer);
+    transitionTimer = setTimeout(() => {
       isTransitioning = false;
     }, LOCK_DURATION);
   };
@@ -359,14 +367,35 @@
     { passive: true }
   );
 
+  let touchStartX = 0;
   let touchStartY = 0;
-  window.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+  let touchActive = false;
+
+  window.addEventListener('touchstart', (e) => {
+    if (isPreloaderActive || isMobileMenuOpen || e.touches.length !== 1) {
+      touchActive = false;
+      return;
+    }
+    touchActive = true;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  window.addEventListener('touchcancel', () => {
+    touchActive = false;
+  }, { passive: true });
+
   window.addEventListener(
     'touchend',
     (e) => {
-      if (isMobileMenuOpen) return;
+      if (!touchActive || isPreloaderActive || isMobileMenuOpen || e.changedTouches.length !== 1) {
+        touchActive = false;
+        return;
+      }
+      touchActive = false;
+      const diffX = touchStartX - e.changedTouches[0].clientX;
       const diffY = touchStartY - e.changedTouches[0].clientY;
-      if (Math.abs(diffY) < 40 || isTransitioning) return;
+      if (Math.abs(diffY) < 40 || Math.abs(diffY) <= Math.abs(diffX) || isTransitioning) return;
       goToStep(currentStep + (diffY > 0 ? 1 : -1), true);
     },
     { passive: true }
@@ -385,6 +414,7 @@
   document.querySelectorAll('[data-step]').forEach((el) => {
     el.addEventListener('click', () => {
       const target = parseInt(el.dataset.step || '0', 10);
+      clearTimeout(transitionTimer);
       isTransitioning = false;
       goToStep(target);
     });
@@ -438,23 +468,9 @@
   const skillMobileTitle = document.getElementById('skill-mobile-title');
   const skillMobileDesc = document.getElementById('skill-mobile-desc');
   let activeSkillIdx = 0;
+  let skillAnimTimer = null;
 
-  const setActiveSkill = (idx) => {
-    activeSkillIdx = Math.min(Math.max(idx, 0), mobileSkills.length - 1);
-    const item = mobileSkills[activeSkillIdx];
-
-    if (skillMobileCard) {
-      skillMobileCard.style.opacity = '0';
-      skillMobileCard.style.transform = 'translate3d(0, 8px, 0)';
-      setTimeout(() => {
-        if (skillMobileNum) skillMobileNum.textContent = item.num;
-        if (skillMobileTitle) skillMobileTitle.textContent = item.title;
-        if (skillMobileDesc) skillMobileDesc.textContent = item.desc;
-        skillMobileCard.style.opacity = '1';
-        skillMobileCard.style.transform = 'translate3d(0, 0, 0)';
-      }, 120);
-    }
-
+  const updateSkillTabsUI = () => {
     skillTabs.forEach((tab) => {
       const isSelected = parseInt(tab.dataset.skillIdx || '0', 10) === activeSkillIdx;
       tab.classList.toggle('border-amber/50', isSelected);
@@ -464,6 +480,49 @@
       tab.classList.toggle('text-ash', !isSelected);
     });
   };
+
+  const setActiveSkill = (idx, animate = true) => {
+    activeSkillIdx = Math.min(Math.max(idx, 0), mobileSkills.length - 1);
+    const item = mobileSkills[activeSkillIdx];
+
+    clearTimeout(skillAnimTimer);
+    updateSkillTabsUI();
+
+    if (!skillMobileCard) return;
+
+    const applySkillContent = () => {
+      if (skillMobileNum) skillMobileNum.textContent = item.num;
+      if (skillMobileTitle) skillMobileTitle.textContent = item.title;
+      if (skillMobileDesc) skillMobileDesc.textContent = item.desc;
+    };
+
+    if (!animate) {
+      applySkillContent();
+      skillMobileCard.style.opacity = '1';
+      skillMobileCard.style.transform = 'translate3d(0, 0, 0)';
+      return;
+    }
+
+    skillMobileCard.style.opacity = '0';
+    skillMobileCard.style.transform = 'translate3d(0, 8px, 0)';
+    skillAnimTimer = setTimeout(() => {
+      applySkillContent();
+      requestAnimationFrame(() => {
+        skillMobileCard.style.opacity = '1';
+        skillMobileCard.style.transform = 'translate3d(0, 0, 0)';
+      });
+    }, 160);
+  };
+
+  skillTabs.forEach((tab) => {
+    tab.classList.add('cursor-pointer');
+    tab.addEventListener('click', () => {
+      const idx = parseInt(tab.dataset.skillIdx || '0', 10);
+      if (idx === activeSkillIdx || isTransitioning) return;
+      setActiveSkill(idx, true);
+      playSlashSFX();
+    });
+  });
 
   renderScreens();
 })();
